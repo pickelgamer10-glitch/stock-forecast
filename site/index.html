@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#e6eaee,#22272c);--ink:light-dark(#14171a,#f0f2f4);
+--mute:light-dark(#565e66,#a3abb3);--rule:light-dark(#d2d8de,#363d44);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);
+--bad:light-dark(#c42d2e,#f07172);--good:light-dark(#006c10,#3cc552)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:26px}h3{font-size:18px}p{margin:0;max-width:70ch}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(20px,3vw)}
+header .wrap{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;padding-block:18px 10px}
+header h1{font-size:20px}header p{color:var(--mute);font-size:14px}
+nav{border-bottom:1px solid var(--rule);overflow-x:auto}
+nav .wrap{display:flex;gap:4px}
+button,select,input{font:inherit;color:inherit}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:0 12px;min-height:44px;cursor:pointer;color:var(--mute);white-space:nowrap}
+nav button:first-child{margin-left:-12px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+main>section{padding-block:28px 64px}main>section[hidden]{display:none}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:22px}
+.seg{display:flex;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:none;padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+select,input{min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:6px;background:var(--bg);max-width:100%}
+label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+.verdict{background:var(--panel);border-radius:8px;padding:clamp(20px,3vw,34px);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 48px;margin-bottom:30px}
+.verdict h2{font-size:clamp(28px,4vw,42px);margin-bottom:12px}
+.verdict ul{list-style:none;margin:0;padding:0}.verdict li{display:grid;grid-template-columns:44px 1fr;padding-block:7px;border-top:1px solid var(--rule)}
+.yes,.no{font-weight:600}.yes{color:var(--good)}.no{color:var(--bad)}
+.figs{display:flex;flex-wrap:wrap;gap:18px 44px;margin-block:0 26px}
+.figs div{flex:0 1 auto}.figs b{display:block;font:600 26px/1.2 "Inter Tight",Inter,sans-serif}
+.figs span{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:500;color:var(--mute);font-size:14px;text-align:left;vertical-align:bottom}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.link{background:none;border:0;padding:0;cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;text-align:left}
+.link:hover{text-decoration-color:var(--ink)}
+small,.sub{font-size:14px;color:var(--mute)}.sub{margin-block:6px 16px}td small{display:block}
+.tag{display:inline-block;border:1px solid var(--rule);border-radius:4px;padding:0 7px;font-size:13px;margin:0 4px 4px 0;white-space:nowrap}
+.block{margin-top:44px}.chart{position:relative;margin-top:8px}.chart svg{display:block;width:100%;height:320px;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px}.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 11px;font-size:13px;white-space:nowrap;box-shadow:0 3px 12px #0002}
+.tip i{display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}.tip b{font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:9px}.bars>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) 44px;gap:14px;align-items:center;font-size:14px}
+.track{height:10px;background:var(--panel);border-radius:0 4px 4px 0}.track i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.news{list-style:none;padding:0;margin:0}.news li{padding-block:11px;border-bottom:1px solid var(--rule)}.news a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--rule);overflow-wrap:anywhere}
+.prose p+p{margin-top:12px}.prose h3{margin:28px 0 8px}
+footer{border-top:1px solid var(--rule);padding-block:20px 40px;font-size:14px;color:var(--mute)}
+@media(max-width:820px){.verdict,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{border:0;padding:2px 0;text-align:left;display:grid;grid-template-columns:8.5em minmax(0,1fr);white-space:normal}.stack td::before{content:attr(data-l);color:var(--mute);font-size:14px}.stack td>*{grid-column:2}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Stock forecast</h1><p id="stamp">Loading…</p></div></header>
+<nav aria-label="Sections"><div class="wrap" role="tablist" id="tabs"></div></nav>
+<main class="wrap" id="main"></main>
+<footer><div class="wrap">Research tool, not financial advice. Rankings come from an automated model using free, unofficial data that can be wrong or late.</div></footer>
+<script>
+{
+const $=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else e.setAttribute(k,v===true?'':v)}e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
+const NS='http://www.w3.org/2000/svg',S=(tag,a={},text)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(text!=null)e.textContent=text;return e};
+const pct=(x,d=1)=>x==null?'–':(x*100).toFixed(d).replace('-','−')+'%';
+const spct=(x,d=1)=>x==null?'–':(x>0?'+':'')+pct(x,d);
+const num=(x,d=2)=>x==null?'–':x.toFixed(d).replace('-','−');
+const cap=x=>x==null?'–':x>=1e12?'$'+(x/1e12).toFixed(2)+'T':'$'+Math.round(x/1e9)+'B';
+const day=s=>s?new Date(s.length===10?s+'T12:00:00':s).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'–';
+const H={'7d':'7 days','30d':'30 days','1y':'1 year'};
+const tone=x=>x==null?'–':x>.15?'Positive':x<-.15?'Negative':'Neutral';
+const nth=x=>Math.max(1,Math.min(99,Math.round(x*100)));
+let D,K,h='7d',sector='',ticker='',method={},since='all';
+
+const table=(heads,rows,cls='')=>{const names=heads.map(x=>x.replace(/^#/,''));
+ return $('div',{class:'scroll'},$('table',{class:cls},$('thead',{},$('tr',{},heads.map((x,i)=>$('th',{scope:'col',class:x[0]==='#'?'n':null},names[i])))),
+ $('tbody',{},rows.map(r=>$('tr',{},r.map((c,i)=>$('td',{class:heads[i][0]==='#'?'n':null,'data-l':names[i]},c instanceof Node?c:$('span',{},c==null?'–':String(c)))))))))};
+const seg=(opts,val,set,label)=>$('div',{class:'seg',role:'group','aria-label':label},Object.entries(opts).map(([k,v])=>$('button',{'aria-pressed':String(k===val),onclick:()=>{set(k);draw()}},v)));
+const pick=(id,label,opts,val,set)=>$('label',{for:id},label,$('select',{id,onchange:e=>{set(e.target.value);draw()}},Object.entries(opts).map(([k,v])=>$('option',{value:k,selected:k===val},v))));
+const open=t=>{ticker=t;go('stock')};
+const tlink=t=>K[t]?$('button',{class:'link',onclick:()=>open(t)},t):$('span',{},t);
+const figs=list=>$('div',{class:'figs'},list.map(([v,l])=>$('div',{},$('b',{},v),$('span',{},l))));
+const newsList=(items,withT)=>$('ul',{class:'news'},items.map(n=>$('li',{},$('a',{href:n.link,target:'_blank',rel:'noopener noreferrer'},n.title),$('br'),$('small',{},withT?tlink(n.ticker):null,(withT?' · ':'')+day(n.published)+' · '+n.event+' · '+tone(n.tone)+' tone'))));
+
+function line(dates,series,fmt){ // series: [{name,color,v}]
+ const box=$('div',{class:'chart'}),svg=S('svg',{role:'img','aria-label':series.map(s=>s.name+' ends at '+fmt(s.v.at(-1))).join(', ')}),tip=$('div',{class:'tip',hidden:true});
+ const paint=()=>{const W=svg.clientWidth,Ht=320;if(!W)return;svg.replaceChildren();const l=52,r=14,t=12,b=28,all=series.flatMap(s=>s.v).filter(v=>v!=null);
+  let lo=Math.min(...all),hi=Math.max(...all);const raw=(hi-lo)/4||1,p=10**Math.floor(Math.log10(raw)),stp=[1,2,5,10].map(m=>m*p).find(s=>s>=raw);lo=Math.floor(lo/stp)*stp;hi=Math.ceil(hi/stp)*stp;
+  const x=i=>l+(W-l-r)*i/(dates.length-1),y=v=>t+(Ht-t-b)*(1-(v-lo)/(hi-lo));
+  for(let v=lo;v<=hi+stp/2;v+=stp){svg.append(S('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),stroke:'var(--rule)'}),S('text',{x:l-8,y:y(v)+4,'text-anchor':'end','font-size':13,fill:'var(--mute)'},fmt(v)))}
+  let last=-99;dates.forEach((d,i)=>{if(i&&d.slice(0,4)!==dates[i-1].slice(0,4)&&x(i)-last>54&&x(i)<W-34){last=x(i);svg.append(S('text',{x:x(i),y:Ht-8,'text-anchor':'middle','font-size':13,fill:'var(--mute)'},d.slice(0,4)))}});
+  for(const s of series){svg.append(S('path',{d:s.v.map((v,i)=>v==null?'':(i&&s.v[i-1]!=null?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(''),fill:'none',stroke:s.color,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}))}
+  const hair=S('line',{y1:t,y2:Ht-b,stroke:'var(--mute)',visibility:'hidden'});svg.append(hair);
+  svg.onpointermove=e=>{const i=Math.max(0,Math.min(dates.length-1,Math.round((e.clientX-svg.getBoundingClientRect().left-l)/(W-l-r)*(dates.length-1))));hair.setAttribute('x1',x(i));hair.setAttribute('x2',x(i));hair.setAttribute('visibility','visible');tip.hidden=false;
+   tip.replaceChildren($('small',{},dates[i]),...series.map(s=>$('div',{},$('i',{style:'background:'+s.color}),$('b',{},fmt(s.v[i])),' '+s.name)));tip.style.top='10px';tip.style.left=Math.max(0,x(i)+14+tip.offsetWidth>W?x(i)-14-tip.offsetWidth:x(i)+14)+'px'};
+  svg.onpointerleave=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')}};
+ const ro=new ResizeObserver(paint);ro.observe(svg);box.append(svg,tip);
+ return $('div',{},series.length>1?$('div',{class:'legend'},series.map(s=>$('span',{},$('i',{style:'background:'+s.color}),s.name))):null,box)}
+
+const drivers=r=>$('span',{},r.drivers.slice(0,2).map(([f,p,s])=>$('small',{},(s>0?'Helps: ':'Hurts: ')+D.features[f]+' (higher than '+nth(p)+'% of stocks)')));
+
+const V={
+today(){const P=D.picks[h],B=D.backtest.horizons[h],v=B.verdict,st=B.stats[B.chosen].holdout;
+ const secs={'':'All sectors'};[...new Set(P.rows.map(r=>r.sector))].sort().forEach(s=>secs[s]=s);
+ const rows=P.rows.filter(r=>!sector||r.sector===sector).slice(0,D.top_n),R=D.regime;
+ const counts={};rows.forEach(r=>counts[r.sector]=(counts[r.sector]||0)+1);const big=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+ return[$('div',{class:'controls'},seg(H,h,k=>h=k,'Horizon'),pick('sector','Sector',secs,sector,x=>sector=x)),
+ $('div',{class:'verdict'},$('div',{},$('h2',{},v.edge?'This ranking has shown an edge':'No proven edge at '+H[h]),
+  $('p',{},v.edge?'It passed all three checks on years it was not chosen on. That can still fade, so watch the track record.':'In testing, this ranking did not reliably pick winners. Treat the list as stocks to research, not stocks to buy.')),
+  $('ul',{},Object.entries(v.checks).map(([k,ok])=>$('li',{},$('span',{class:ok?'yes':'no'},ok?'Yes':'No'),$('span',{},k))))),
+ figs([[pct(P.beat,0),'of stocks ranked this high beat the average large stock (50% is a coin flip)'],[spct(P.p10,0)+' to '+spct(P.p90,0),'usual result against the average stock over '+H[h]],[D.backtest.labels[B.chosen],'method used for this list']]),
+ $('h2',{},'Top '+rows.length+(sector?' in '+sector:'')),
+ $('p',{class:'sub'},'Based on prices through '+day(D.as_of)+'. US companies in the S&P 500 worth at least $25B, best rank first.'+(!sector&&big&&big[1]>=D.top_n*.4?' Concentrated: '+big[1]+' of '+rows.length+' are '+big[0]+'.':'')),
+ table(['#Rank','Stock','Sector','#Value','#Last month','#Yearly swing','News','Why it ranks here'],rows.map((r,i)=>[i+1,$('span',{},tlink(r.t),$('small',{},r.name)),r.sector,cap(r.cap),spct(r.r21),pct(r.vol,0),$('span',{},tone(r.tone),r.flags.map(f=>$('small',{},f))),drivers(r)]),'stack'),
+ $('div',{class:'block'},$('h2',{},'Market backdrop'),$('p',{class:'sub'},'Context only. The rankings do not use it.'),
+ figs([[spct(R.spy_vs_200d),'S&P 500 against its 200-day average'],[num(R.vix,1),'VIX, higher than '+nth(R.vix_pct)+'% of the last 3 years'],[num(R.ten_year)+'%','10-year Treasury yield'],[(R.curve>0?'+':'')+num(R.curve),'points between 10-year and 3-month yields']]))]},
+
+track(){const T=D.track,done=T.filter(t=>t.graded),avg=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length;
+ return[$('h2',{},done.length?'How past forecasts turned out':'No forecast has finished yet'),
+ $('p',{class:'sub'},'Every forecast is saved once on the day it is made and never edited. It is graded when its period ends, against the average ranked stock.'),
+ table(['Horizon','#Logged','#Graded','#Top 20 beat the average','#Expected','#Average gain against average stock','Next grade due'],Object.keys(H).map(k=>{const a=T.filter(t=>t.horizon===k),g=a.filter(t=>t.graded),next=a.filter(t=>!t.graded).map(t=>t.due).sort()[0];
+  return[H[k],a.length,g.length,g.length?pct(avg(g,'pick_beat'),0):'–',g.length?pct(avg(g,'expected_beat'),0):'–',g.length?spct(avg(g,'pick_excess')):'–',day(next)]}),'stack'),
+ $('p',{class:'sub'},'Daily forecasts overlap, so 20 graded 30-day forecasts are closer to one independent result than to 20. Give it 3 to 6 months before reading much into this.'),
+ done.length?$('div',{class:'block'},$('h2',{},'Graded forecasts'),table(['Made on','Horizon','#Top 20 beat the average','#Gain against average stock','#Rank correlation'],done.sort((a,b)=>b.as_of.localeCompare(a.as_of)).slice(0,120).map(t=>[day(t.as_of),H[t.horizon],pct(t.pick_beat,0),spct(t.pick_excess),num(t.ic)]),'stack')):null]},
+
+backtest(){const B=D.backtest,X=B.horizons[h],m=method[h]||X.chosen,L=B.labels,seg2=since==='all'?'all':'holdout';
+ let c=X.curves,i0=since==='all'?0:Math.max(0,c.dates.findIndex(d=>d>=B.holdout_start.slice(0,7))-1);const cut=k=>c[k].slice(i0).map(v=>v/c[k][i0]*100),s0=X.stats[m][seg2];
+ return[$('div',{class:'controls'},seg(H,h,k=>h=k,'Horizon'),seg({all:'Since 2015',holdout:'Since 2023'},since,k=>since=k,'Period'),pick('method','Method',L,m,x=>method[h]=x)),
+ $('h2',{},'$100 in the top 20, after costs'),$('p',{class:'sub'},'Each year is predicted by a model trained only on earlier years. Trades happen a day after the signal and cost '+D.cost_bps+' basis points each way.'),
+ line(c.dates.slice(i0),[{name:L[m],color:'var(--s1)',v:cut(m)},{name:'Average S&P 500 stock',color:'var(--s2)',v:cut('equal_weight')},{name:'SPY (S&P 500 fund)',color:'var(--s3)',v:cut('spy')}],v=>'$'+Math.round(v)),
+ $('div',{class:'block'},$('h2',{},'All methods, '+(since==='all'?'since 2015':'since 2023')),$('p',{class:'sub'},'The average stock returned '+pct(s0.reference_return)+' a year and SPY '+pct(s0.spy_return)+'. A t-value above 2 means luck is an unlikely explanation. With 15 method and horizon pairs tested, one or so will pass by chance.'),
+ table(['Method','#Return a year','#Against average stock','#t-value','#Skill (rank correlation)','#t-value','#Worst fall','#Times traded a year'],Object.entries(X.stats).map(([k,s])=>{const z=s[seg2];return[L[k]+(k===X.chosen?' (in use)':''),pct(z.annual_return),spct(z.excess),num(z.excess_t,1),num(z.ic,3),num(z.ic_t,1),pct(z.max_drawdown,0),num(z.annual_turnover/2,1)]}),'stack')),
+ $('div',{class:'block'},$('h2',{},'What happened at each rank level'),$('p',{class:'sub'},'If the method worked, the share beating the average would climb steadily down this table.'),
+ table(['Rank group','#Beat the average','#Bad outcome (1 in 10)','#Middle','#Good outcome (1 in 10)'],X.calibration.map(z=>[z.bin===0?'Lowest 10%':z.bin===9?'Highest 10%':z.bin*10+'–'+(z.bin+1)*10+'%',pct(z.beat,0),spct(z.p10),spct(z.p50),spct(z.p90)]),'stack')),
+ $('div',{class:'block'},$('h2',{},'Why real results may be worse'),$('p',{class:'sub'},'Yahoo has no prices for many companies that were bought or went bust. Missing failures make every method above look better than it was, most of all in early years.'),
+ table(['Year','#Companies in the index','#With prices','#Covered'],B.coverage.map(z=>[z.year,z.members,z.priced,pct(z.priced/z.members,0)])))]},
+
+stock(){const names=Object.keys(K).sort();if(!K[ticker])ticker=D.picks[h].rows[0].t;const s=K[ticker];
+ const inp=$('input',{id:'find',list:'tickers',value:ticker,autocomplete:'off',onchange:e=>{const q=e.target.value.trim().toUpperCase(),hit=K[q]?q:names.find(t=>K[t].name.toUpperCase().startsWith(q));if(hit&&q){ticker=hit;draw()}else e.target.value=ticker}});
+ return[$('div',{class:'controls'},$('label',{for:'find'},'Ticker or company',inp),$('datalist',{id:'tickers'},names.map(t=>$('option',{value:t},K[t].name)))),
+ $('h2',{},s.name+' ('+ticker+')'),$('p',{class:'sub'},s.sector+' · '+cap(s.cap)),
+ figs(Object.keys(H).filter(k=>s.pct[k]!=null).map(k=>[nth(s.pct[k])+' / 100',H[k]+' rank'+(D.backtest.horizons[k].verdict.edge?'':' (no proven edge)')])),
+ $('h3',{},'Growth of $100, dividends included'),line(s.d,[{name:ticker,color:'var(--s1)',v:s.v}],v=>'$'+Math.round(v)),
+ $('div',{class:'two block'},$('div',{},$('h2',{},'What the model sees'),$('p',{class:'sub'},'Higher than this share of S&P 500 stocks.'),
+  $('div',{class:'bars'},Object.entries(D.features).map(([k,l])=>s.f[k]==null?null:$('div',{},$('span',{},l),$('div',{class:'track'},$('i',{style:'width:'+s.f[k]*100+'%'})),$('span',{class:'n'},nth(s.f[k])+'%'))))),
+ $('div',{},$('h2',{},'Recent headlines'),$('p',{class:'sub'},'Not used in the rank.'),s.news.length?newsList(s.news):$('p',{},'No headlines in the past week.')))]},
+
+news(){const ev={'':'All types'};[...new Set(D.news.map(n=>n.event))].sort().forEach(e=>ev[e]=e);const list=D.news.filter(n=>(!V.ev||n.event===V.ev)&&(!V.tn||tone(n.tone)===V.tn));
+ return[$('div',{class:'controls'},pick('ev','Type',ev,V.ev||'',x=>V.ev=x),pick('tn','Tone',{'':'Any tone',Positive:'Positive',Neutral:'Neutral',Negative:'Negative'},V.tn||'',x=>V.tn=x)),
+ $('h2',{},'Headlines from the past week'),$('p',{class:'sub'},'Tone is scored by FinBERT, a language model for financial text, and is sometimes wrong. News does not affect the rankings: no free source has the dated archive needed to test whether it helps.'),
+ list.length?newsList(list.slice(0,150),true):$('p',{},'No headlines match.')]},
+
+health(){const a=D.health,late=(new Date(D.generated)-new Date(a.prices.through+'T21:00:00Z'))/864e5;
+ const row=(n,ok,t)=>[n,$('span',{class:ok?'yes':'no'},ok?'OK':'Check'),t];
+ return[$('h2',{},'Data health'),$('p',{class:'sub'},'Page built '+new Date(D.generated).toLocaleString()+'.'),
+ table(['Source','Status','Detail'],[row('Prices',late<5&&a.prices.missing_today.length<10,'Through '+day(a.prices.through)+' for '+a.prices.tickers+' stocks.'+(a.prices.missing_today.length?' Missing the last day: '+a.prices.missing_today.join(', ')+'.':'')),
+ row('Universe',true,a.universe.eligible+' of '+a.universe.members+' index members are worth at least $25B. Checked '+day(a.universe.as_of)+'.'),
+ row('News',a.news.headlines_7d>0,a.news.headlines_7d?a.news.headlines_7d+' headlines on '+a.news.tickers+' stocks this week.':'No headlines collected.'),
+ row('Company financials',a.fundamentals.available,a.fundamentals.available?'SEC filings downloaded, not yet used in the rankings.':'Not collected. The SEC requires a contact address from automated tools, and none is set.'),
+ row('Model',true,'Trained '+day(a.model.trained)+' on data through '+day(a.model.data_through)+'.')],'stack'),
+ $('div',{class:'block'},$('h2',{},'One-day moves above 35% to double-check'),$('p',{class:'sub'},'Last 30 trading days. These can be real news or a data error.'),a.big_moves.length?table(['Date','Stock','#Move'],a.big_moves.map(m=>[day(m.date),tlink(m.t),spct(m.ret,0)])):$('p',{},'None.'))]},
+
+method(){const p=t=>$('p',{},t);return[$('div',{class:'prose'},$('h2',{},'How this works'),
+ $('h3',{},'What gets ranked'),p('US companies in the S&P 500 worth at least $25B. Companies that large outside the index are left out. Only one share class per company is listed.'),
+ $('h3',{},'What a rank means'),p('Stocks are ranked by how the model expects them to do against the average large stock, not by whether they will go up. In a falling market, a top-ranked stock can still lose money.'),
+ $('h3',{},'What the model uses'),p('Fourteen measures from prices and trading volume: '+Object.values(D.features).join(', ')+'. It does not use news, company financials, or the economy.'),
+ $('h3',{},'How the method was chosen'),p('Five methods compete at each horizon: two trained models and three simple rules. The one with the most consistent ranking skill from 2015 to 2022 is used. Years from 2023 on only check that choice. Settings were not tuned to improve these results.'),
+ $('h3',{},'What “edge” requires'),p('All three from 2023 on: statistically clear ranking skill, top 20 ahead of the average large stock after costs, and ahead of every simple rule.'),
+ $('h3',{},'Schedule'),p('Prices, news and forecasts update on weekdays after the US close. The company list refreshes on Sundays. Models retrain on the first Saturday of each month.'),
+ $('h3',{},'Limits'),p('Prices come from Yahoo through an unofficial tool. Backtests miss some failed companies, ignore taxes, and hold no limit on sector concentration. Backtests rank the whole index, while the live list applies the $25B floor.'))]}};
+
+const TABS={today:'Today',track:'Track record',backtest:'Backtest',stock:'Stock detail',news:'News',health:'Data health',method:'How it works'};
+let tab='today';
+const go=t=>{tab=t;history.replaceState(null,'','#'+t);draw();scrollTo(0,0)};
+function draw(){const id=document.activeElement?.id;
+ document.getElementById('tabs').replaceChildren(...Object.entries(TABS).map(([k,v])=>$('button',{role:'tab','aria-selected':String(k===tab),onclick:()=>go(k)},v)));
+ document.getElementById('main').replaceChildren($('section',{role:'tabpanel','aria-label':TABS[tab]},V[tab]()));
+ if(id)document.getElementById(id)?.focus()}
+const get=f=>fetch(f,{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.json()});
+Promise.all([get('data.json'),get('stocks.json')]).then(([a,b])=>{D=a;K=b;document.getElementById('stamp').textContent='Prices through '+day(D.as_of);const q=location.hash.slice(1);if(TABS[q])tab=q;draw()}).catch(e=>{document.getElementById('stamp').textContent='';document.getElementById('main').replaceChildren($('section',{},$('h2',{},'The data did not load'),$('p',{},'Reload the page. If it keeps failing, the last update may have broken. ('+e.message+')')))});
+}
+</script>
+</body>
+</html>

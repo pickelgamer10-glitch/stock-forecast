@@ -121,6 +121,7 @@ def evaluate(scores: dict[str, pd.DataFrame], p: pn.Panel, fwd: pd.DataFrame, ok
                 "hit_rate": float(np.nanmean(b.to_numpy(dtype="float64"))),
                 "annual_turnover": float(d["turnover"].mean() * 252),
                 **bt.summarize(d["net"], ew, lag=21),
+                "spy_return": float((1 + p.bench.reindex(d.index)).prod() ** (252 / len(d)) - 1),
             }
         curves[name] = sim["net"]
     curves["equal_weight"], curves["spy"] = ew, p.bench

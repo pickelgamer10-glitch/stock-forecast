@@ -122,3 +122,26 @@ def test_todays_unfinished_bar_is_ignored():
     d = pd.DatetimeIndex(["2026-12-28", "2026-12-29"])
     assert pr.last_complete_row(d, pd.Timestamp("2026-12-29 18:00").to_pydatetime()) == 0
     assert pr.last_complete_row(d, pd.Timestamp("2026-12-29 22:00").to_pydatetime()) == 1
+
+
+def test_track_record_ignores_forecasts_logged_after_their_entry_price():
+    from stockforecast.grade import on_time
+    assert on_time("2026-12-29", "2026-12-30T10:00:00+00:00")
+    assert on_time("2026-12-24", "2026-12-25T10:00:00+00:00")
+    assert not on_time("2026-12-29", "2026-12-31T01:24:00+00:00")
+
+
+def test_grading_counts_only_finished_forecasts():
+    from stockforecast.grade import grade
+    long, bench = make_panel(400, 60, seed=1)
+    p = pn.build(long, bench)
+    fwd = pn.forward_returns(p, 5)
+    rows = []
+    for i in (300, 398):
+        d = p.dates[i]
+        rows.append(pd.DataFrame({"as_of": str(d.date()), "horizon": "7d", "ticker": p.ret.columns,
+                                  "score": fwd.iloc[300].to_numpy(), "eligible": True, "beat": 0.5,
+                                  "logged_at": f"{d.date()}T22:00:00+00:00"}))
+    a, b = grade(pd.concat(rows), p)
+    assert a["graded"] and a["ic"] == pytest.approx(1.0) and a["pick_excess"] > 0
+    assert not b["graded"]
