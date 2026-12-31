@@ -22,8 +22,14 @@ def parse_holdings_csv(text: str) -> pd.DataFrame:
     The file has a preamble of metadata lines before the header row, so find the
     header by its 'Ticker' column rather than assuming a fixed offset.
     """
+    text = text.lstrip("\ufeff")  # some vendors prepend a UTF-8 byte-order mark
     lines = text.splitlines()
-    header_idx = next(i for i, line in enumerate(lines) if line.startswith("Ticker,"))
+    header_idx = next(
+        (i for i, line in enumerate(lines) if line.strip().startswith("Ticker,")), None
+    )
+    if header_idx is None:
+        preview = " | ".join(lines[:5])
+        raise ValueError(f"no 'Ticker,' header in holdings file; first lines: {preview[:300]}")
     df = pd.read_csv(io.StringIO("\n".join(lines[header_idx:])), dtype=str)
     df.columns = [c.strip() for c in df.columns]
     if "Asset Class" in df.columns:

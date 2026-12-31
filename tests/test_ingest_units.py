@@ -22,6 +22,11 @@ def test_holdings_parser_skips_preamble_and_non_equity():
     assert df["ticker"].tolist() == ["AAPL", "MSFT"]
 
 
+def test_holdings_parser_handles_byte_order_mark():
+    df = parse_holdings_csv("\ufeff" + HOLDINGS)
+    assert df["ticker"].tolist() == ["AAPL", "MSFT"]
+
+
 def test_companyfacts_parser_keeps_only_annual_or_quarterly_forms():
     payload = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
         {"end": "2024-03-31", "start": "2024-01-01", "val": 5, "accn": "1",
