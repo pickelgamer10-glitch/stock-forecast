@@ -1,4 +1,4 @@
-"""Shared paths and settings for the ingestion pipeline."""
+"""Shared paths and settings."""
 
 from __future__ import annotations
 
@@ -8,20 +8,34 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 UNIVERSE_PATH = DATA_DIR / "universe.parquet"
+MEMBERSHIP_PATH = DATA_DIR / "membership.parquet"
 PRICES_DIR = DATA_DIR / "prices"
+MARKET_PATH = DATA_DIR / "market.parquet"
+NEWS_DIR = DATA_DIR / "news"
 FUNDAMENTALS_PATH = DATA_DIR / "fundamentals" / "facts.parquet"
+MODELS_DIR = DATA_DIR / "models"
+PREDICTIONS_DIR = DATA_DIR / "predictions"
+RESULTS_DIR = DATA_DIR / "results"
+SITE_DIR = REPO_ROOT / "site"
 
-# Universe rule from docs/phase0-decisions.md
 MIN_MARKET_CAP_USD = 25_000_000_000
+HISTORY_START = "2010-01-01"
 
-# Candidate list: S&P 500 constituents (free public table), then filtered by market cap.
-UNIVERSE_SOURCE_URL = os.environ.get("UNIVERSE_SOURCE_URL") or (
-    "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-)
+CONSTITUENTS_URL = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
+USER_AGENT = "stock-forecast-research-pipeline/0.2"
+# SEC refuses clients that give no contact address. Only the owner can supply one,
+# as the SEC_USER_AGENT repository secret. Empty means: skip fundamentals.
+SEC_USER_AGENT = os.environ.get("SEC_USER_AGENT", "").strip()
 
-# SEC asks automated clients to identify themselves. Use a generic name
-# unless the owner sets SEC_USER_AGENT to include a contact address.
-SEC_USER_AGENT = os.environ.get("SEC_USER_AGENT") or "stock-forecast-research-pipeline/0.1"
+BENCHMARK = "SPY"
+MARKET_TICKERS = ["SPY", "^VIX", "^TNX", "^IRX"]
+
+# Horizon name -> holding period in trading days
+HORIZONS = {"7d": 5, "30d": 21, "1y": 252}
+# Days between new portfolios in the backtest. 1y uses 12 overlapping monthly tranches.
+REBALANCE_DAYS = {"7d": 5, "30d": 21, "1y": 21}
+TOP_N = 20
+COST_PER_SIDE = 0.0010  # 10 bps of traded value: commission, spread and slippage
 
 PRICE_CHUNK_SIZE = 100
-SEC_REQUEST_DELAY_SECONDS = 0.15  # SEC allows about 10 requests per second
+SEC_REQUEST_DELAY_SECONDS = 0.15

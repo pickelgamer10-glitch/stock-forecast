@@ -1,36 +1,44 @@
-"""Command-line entry point: python -m stockforecast.ingest <job> [options]."""
+"""Command line: python -m stockforecast.ingest <job>."""
 
 from __future__ import annotations
 
 import argparse
 import logging
-from datetime import date
-
-from . import fundamentals, prices, universe
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="stockforecast.ingest")
-    sub = parser.add_subparsers(dest="job", required=True)
-    sub.add_parser("universe", help="rebuild the market-cap-filtered universe")
-    p = sub.add_parser("prices", help="fetch daily prices for the universe")
-    p.add_argument("--start", type=date.fromisoformat, default=None,
-                   help="backfill start date (YYYY-MM-DD); default is a short lookback")
-    sub.add_parser("fundamentals", help="fetch SEC companyfacts for the universe")
-    args = parser.parse_args(argv)
-
+    parser.add_argument("job", choices=["universe", "prices", "fundamentals", "news",
+                                        "train", "predict", "site"])
+    job = parser.parse_args(argv).job
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-    if args.job == "universe":
-        df = universe.run()
-        logging.info("wrote universe with %d tickers", len(df))
-    elif args.job == "prices":
-        tickers = universe.load_universe()["ticker"].tolist()
-        written = prices.run(tickers, start=args.start)
-        logging.info("updated partitions: %s", ", ".join(written) or "none")
-    elif args.job == "fundamentals":
-        tickers = universe.load_universe()["ticker"].tolist()
-        fundamentals.run(tickers)
+    # Imported per job so that, for example, a price update does not need the ML packages.
+    from . import universe
+    if job == "universe":
+        universe.run()
+    elif job == "prices":
+        from . import prices
+        live = universe.load_universe()["ticker"].tolist()
+        ever = sorted(set(live) | set(universe.load_membership()["ticker"]))
+        prices.run(ever, live)
+        prices.run_market()
+    elif job == "fundamentals":
+        from . import fundamentals
+        ever = sorted(set(universe.load_universe()["ticker"]) | set(universe.load_membership()["ticker"]))
+        fundamentals.run(ever)
+    elif job == "news":
+        from . import news
+        news.run()
+    elif job == "train":
+        from . import train
+        train.run()
+    elif job == "predict":
+        from . import predict
+        predict.run()
+    elif job == "site":
+        from . import site
+        site.run()
     return 0
 
 

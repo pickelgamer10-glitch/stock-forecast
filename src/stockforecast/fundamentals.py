@@ -100,6 +100,9 @@ def fetch_company(session: requests.Session, cik: int, ticker: str, ingested_at:
 
 
 def run(tickers: list[str]) -> int:
+    if not SEC_USER_AGENT:
+        log.warning("SEC_USER_AGENT secret is not set; SEC refuses anonymous clients. Skipping.")
+        return 0
     ingested_at = datetime.now(timezone.utc).isoformat()
     session = _session()
     ciks = cik_map(session)

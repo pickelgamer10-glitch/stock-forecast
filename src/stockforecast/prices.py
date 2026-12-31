@@ -1,7 +1,9 @@
-"""Daily price ingestion, stored as monthly Parquet partitions.
+"""Daily prices, stored as monthly Parquet partitions.
 
-Both the raw close and the dividend/split-adjusted close are kept, so later
-analysis can see how the vendor restated history.
+Yahoo rescales a stock's whole history after every split and dividend, so price
+levels from two downloads cannot be mixed. Each row therefore stores `ret`, the
+total return since the previous trading day computed inside a single download.
+Analysis chains `ret`; it never compares price levels across rows.
 """
 
 from __future__ import annotations
@@ -12,73 +14,99 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 import yfinance as yf
 
-from .config import PRICE_CHUNK_SIZE, PRICES_DIR
+from .config import HISTORY_START, MARKET_PATH, MARKET_TICKERS, PRICE_CHUNK_SIZE, PRICES_DIR
 from .storage import upsert, write_parquet_atomic
 
 log = logging.getLogger(__name__)
-
+UNPRICED_PATH = PRICES_DIR.parent / "unpriced.txt"
 KEYS = ["date", "ticker"]
-COLUMNS = ["date", "ticker", "open", "high", "low", "close", "adj_close", "volume", "ingested_at"]
+COLUMNS = ["date", "ticker", "close", "volume", "ret", "ingested_at"]
 
 
-def _normalize(raw: pd.DataFrame, tickers: list[str], ingested_at: str) -> pd.DataFrame:
-    """Turn yfinance's wide, per-ticker frame into long rows with one schema."""
+def normalize(raw: pd.DataFrame, tickers: list[str], ingested_at: str) -> pd.DataFrame:
     frames = []
-    level0 = raw.columns.get_level_values(0) if isinstance(raw.columns, pd.MultiIndex) else []
+    have = set(raw.columns.get_level_values(0)) if isinstance(raw.columns, pd.MultiIndex) else set()
     for t in tickers:
-        if t not in level0:
+        if t not in have:
             continue
-        sub = raw[t].dropna(how="all")
+        sub = raw[t].dropna(subset=["Close", "Adj Close"])
+        sub = sub[sub["Adj Close"] > 0].sort_index()
         if sub.empty:
             continue
-        sub = sub.rename(columns={"Open": "open", "High": "high", "Low": "low",
-                                  "Close": "close", "Adj Close": "adj_close",
-                                  "Volume": "volume"})
-        sub = sub.reset_index().rename(columns={"Date": "date", "index": "date"})
-        sub["date"] = pd.to_datetime(sub["date"]).dt.date
-        sub["ticker"] = t
-        sub["ingested_at"] = ingested_at
-        frames.append(sub[[c for c in COLUMNS if c in sub.columns]])
-    if not frames:
-        return pd.DataFrame(columns=COLUMNS)
-    out = pd.concat(frames, ignore_index=True)
-    return out.dropna(subset=["close"])
+        frames.append(pd.DataFrame({
+            "date": pd.to_datetime(sub.index).tz_localize(None).normalize(),
+            "ticker": t,
+            "close": sub["Close"].to_numpy("float32"),
+            "volume": sub["Volume"].to_numpy("float32"),
+            "ret": sub["Adj Close"].pct_change().to_numpy("float32"),
+            "ingested_at": ingested_at,
+        }))
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=COLUMNS)
 
 
-def fetch_prices(tickers: list[str], start: date, end: date) -> pd.DataFrame:
-    ingested_at = datetime.now(timezone.utc).isoformat()
+def fetch(tickers: list[str], start: date) -> pd.DataFrame:
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    end = date.today() + timedelta(days=1)  # exclusive
     parts = []
     for i in range(0, len(tickers), PRICE_CHUNK_SIZE):
         chunk = tickers[i:i + PRICE_CHUNK_SIZE]
-        raw = yf.download(chunk, start=start.isoformat(), end=end.isoformat(),
-                          auto_adjust=False, group_by="ticker", progress=False,
-                          threads=True)
-        parts.append(_normalize(raw, chunk, ingested_at))
-        log.info("fetched chunk %d-%d", i, i + len(chunk))
+        raw = yf.download(chunk, start=start.isoformat(), end=end.isoformat(), auto_adjust=False,
+                          group_by="ticker", progress=False, threads=True)
+        parts.append(normalize(raw, chunk, stamp))
+    parts = [p for p in parts if not p.empty]
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS)
 
 
-def write_partitioned(new_rows: pd.DataFrame) -> list[str]:
-    """Merge rows into YYYY-MM partitions. Returns the partitions written."""
-    if new_rows.empty:
-        return []
-    PRICES_DIR.mkdir(parents=True, exist_ok=True)
-    new_rows = new_rows.assign(_month=pd.to_datetime(new_rows["date"]).dt.strftime("%Y-%m"))
-    written = []
-    for month, part in new_rows.groupby("_month"):
+def write_partitioned(rows: pd.DataFrame) -> int:
+    n = 0
+    for month, part in rows.groupby(rows["date"].dt.strftime("%Y-%m")):
         path = PRICES_DIR / f"{month}.parquet"
         existing = pd.read_parquet(path) if path.exists() else None
-        merged = upsert(existing, part.drop(columns="_month"), KEYS, "ingested_at")
-        write_parquet_atomic(merged, path)
-        written.append(path.name)
-    return written
+        write_parquet_atomic(upsert(existing, part, KEYS, "ingested_at"), path)
+        n += 1
+    return n
 
 
-def run(tickers: list[str], start: date | None = None, lookback_days: int = 15) -> list[str]:
-    """Daily mode pulls a short lookback to pick up vendor corrections.
-    Backfill mode pulls from an explicit start date."""
-    end = date.today() + timedelta(days=1)  # yfinance end is exclusive
-    begin = start or (date.today() - timedelta(days=lookback_days))
-    rows = fetch_prices(tickers, begin, end)
-    log.info("price rows fetched: %d", len(rows))
-    return write_partitioned(rows)
+def load() -> pd.DataFrame:
+    files = sorted(PRICES_DIR.glob("*.parquet"))
+    if not files:
+        return pd.DataFrame(columns=COLUMNS)
+    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    df["date"] = pd.to_datetime(df["date"])
+    return df
+
+
+def run(all_tickers: list[str], live_tickers: list[str], lookback_days: int = 20) -> None:
+    """Backfill any ticker never seen before; refresh the live ones over a short lookback."""
+    known = set(load()["ticker"].unique())
+    unpriced = set(UNPRICED_PATH.read_text().split()) if UNPRICED_PATH.exists() else set()
+    # Delisted names Yahoo no longer serves are recorded once, not retried every day.
+    fresh = [t for t in all_tickers if t not in known and (t not in unpriced or t in live_tickers)]
+    if fresh:
+        rows = fetch(fresh, date.fromisoformat(HISTORY_START))
+        got = rows["ticker"].nunique()
+        log.info("backfill: asked %d tickers, got %d (%d rows)", len(fresh), got, len(rows))
+        write_partitioned(rows)
+        unpriced |= set(fresh) - set(rows["ticker"])
+        UNPRICED_PATH.write_text("\n".join(sorted(unpriced)) + "\n")
+
+    update = [t for t in live_tickers if t in known]
+    if update:
+        last = load().groupby("ticker")["date"].max().reindex(update).min().date()
+        start = min(date.today() - timedelta(days=lookback_days), last - timedelta(days=7))
+        rows = fetch(update, start)
+        got = rows["ticker"].nunique()
+        if got < 0.9 * len(update):
+            raise RuntimeError(f"only {got}/{len(update)} tickers returned; not writing")
+        # The first row of a short download has no previous day, so its return is unknown.
+        write_partitioned(rows.dropna(subset=["ret"]))
+        log.info("update: %d tickers from %s, latest bar %s", got, start, rows["date"].max().date())
+
+
+def run_market() -> None:
+    raw = yf.download(MARKET_TICKERS, start=HISTORY_START, auto_adjust=False,
+                      group_by="ticker", progress=False, threads=True)
+    df = normalize(raw, MARKET_TICKERS, "")[["date", "ticker", "close", "ret"]]
+    if set(df["ticker"]) != set(MARKET_TICKERS):
+        raise RuntimeError(f"market series missing: {set(MARKET_TICKERS) - set(df['ticker'])}")
+    write_parquet_atomic(df, MARKET_PATH)

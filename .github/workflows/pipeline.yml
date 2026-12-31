@@ -1,0 +1,106 @@
+name: pipeline
+
+on:
+  schedule:
+    - cron: "37 22 * * 1-5"   # weekdays, after the US close: prices, news, predictions, site
+    - cron: "23 6 * * 0"      # Sundays: universe refresh
+    - cron: "11 9 * * 6"      # Saturdays: fundamentals, retrain (first Saturday of the month only)
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Space-separated jobs, in order"
+        default: "prices news predict site"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      deploy: ${{ steps.pick.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Pick jobs
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
+          INPUT: ${{ inputs.jobs }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then JOBS="$INPUT"
+          elif [ "$CRON" = "23 6 * * 0" ]; then JOBS="universe"
+          elif [ "$CRON" = "11 9 * * 6" ]; then
+            if [ "$(date -u +%-d)" -le 7 ]; then JOBS="fundamentals train site"; else JOBS=""; fi
+          else JOBS="prices news predict site"; fi
+          echo "jobs=$JOBS" >> "$GITHUB_OUTPUT"
+          case " $JOBS " in *" site "*) echo "deploy=yes" >> "$GITHUB_OUTPUT";; esac
+          case " $JOBS " in *" news "*) echo "news=yes" >> "$GITHUB_OUTPUT";; esac
+
+      - run: pip install -r requirements.txt
+      - name: Install FinBERT runtime
+        if: steps.pick.outputs.news == 'yes'
+        run: pip install -r requirements-news.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/cache@v4
+        if: steps.pick.outputs.news == 'yes'
+        with:
+          path: ~/.cache/huggingface
+          key: finbert-v1
+
+      - name: Run jobs
+        env:
+          PYTHONPATH: src
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          JOBS: ${{ steps.pick.outputs.jobs }}
+        run: |
+          for job in $JOBS; do
+            echo "::group::$job"
+            if [ "$job" = "news" ]; then
+              # News is context only: a feed outage must not block predictions.
+              python -m stockforecast.ingest news || echo "::warning::news job failed"
+            else
+              python -m stockforecast.ingest "$job"
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Commit data
+        if: steps.pick.outputs.jobs != ''
+        env:
+          JOBS: ${{ steps.pick.outputs.jobs }}
+        run: |
+          git config user.name "stock-forecast-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet && { echo "no changes"; exit 0; }
+          git commit -q -m "Update data ($JOBS)"
+          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          exit 1
+
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.pick.outputs.deploy == 'yes'
+        with:
+          path: site
+
+  deploy:
+    needs: run
+    if: needs.run.outputs.deploy == 'yes'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
