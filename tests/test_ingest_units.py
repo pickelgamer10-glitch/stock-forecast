@@ -49,3 +49,9 @@ def test_upsert_keeps_latest_ingestion_for_same_key():
     merged = storage.upsert(old, new, ["date", "ticker"], "ingested_at")
     assert len(merged) == 1
     assert merged["close"].iloc[0] == 1.1
+
+
+def test_fundamentals_lookup_maps_dash_tickers_to_sec_form():
+    from stockforecast.fundamentals import _sec_key
+    assert _sec_key("BRK-B") == "BRK.B"
+    assert _sec_key("AAPL") == "AAPL"

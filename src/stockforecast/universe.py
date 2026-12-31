@@ -30,7 +30,7 @@ def parse_constituents_html(html: str) -> pd.DataFrame:
 
 def fetch_market_cap(ticker: str) -> float | None:
     try:
-        cap = yf.Ticker(ticker.replace("-", ".")).fast_info.get("marketCap")
+        cap = yf.Ticker(ticker).fast_info.get("marketCap")  # Yahoo uses BRK-B form
         return float(cap) if cap else None
     except Exception as exc:  # network or missing data; skip this name, keep the run going
         log.warning("market cap unavailable for %s: %s", ticker, exc)

@@ -38,6 +38,11 @@ KEYS = ["ticker", "concept", "unit", "period_start", "period_end", "accession"]
 COLUMNS = KEYS + ["value", "fiscal_year", "fiscal_period", "form", "filed", "ingested_at"]
 
 
+def _sec_key(ticker: str) -> str:
+    """SEC writes share classes with a dot (BRK.B); our universe uses a dash (BRK-B)."""
+    return ticker.replace("-", ".")
+
+
 def _session() -> requests.Session:
     s = requests.Session()
     s.headers.update({"User-Agent": SEC_USER_AGENT, "Accept-Encoding": "gzip, deflate"})
@@ -100,10 +105,11 @@ def run(tickers: list[str]) -> int:
     ciks = cik_map(session)
     parts, missing = [], []
     for t in tickers:
-        if t not in ciks:
+        cik = ciks.get(_sec_key(t))
+        if cik is None:
             missing.append(t)
             continue
-        parts.append(fetch_company(session, ciks[t], t, ingested_at))
+        parts.append(fetch_company(session, cik, t, ingested_at))
     if missing:
         log.warning("no CIK for %d tickers: %s", len(missing), ", ".join(missing[:20]))
     new = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS)
