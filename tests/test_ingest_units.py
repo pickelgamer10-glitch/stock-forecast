@@ -3,28 +3,20 @@ import pandas as pd
 from stockforecast import storage
 from stockforecast.fundamentals import parse_companyfacts
 from stockforecast.prices import _normalize
-from stockforecast.universe import parse_holdings_csv
+from stockforecast.universe import parse_constituents_html
 
 
-HOLDINGS = """iShares Russell 1000 ETF
-Fund Holdings as of,"Dec 30, 2026"
-Inception Date,"May 15, 2000"
-
-Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Notional Value,Quantity,Price,Location,Exchange,Currency
-AAPL,APPLE INC,Information Technology,Equity,1,5.0,1,1,1,United States,NASDAQ,USD
-CASH_USD,USD CASH,Cash,Cash,1,0.1,1,1,1,United States,-,USD
-MSFT,MICROSOFT CORP,Information Technology,Equity,1,4.0,1,1,1,United States,NASDAQ,USD
-"""
+CONSTITUENTS_HTML = """<html><body><table id="constituents">
+<tr><th>Symbol</th><th>Security</th></tr>
+<tr><td>AAPL</td><td>Apple Inc.</td></tr>
+<tr><td>BRK.B</td><td>Berkshire Hathaway</td></tr>
+<tr><td>AAPL</td><td>Apple Inc.</td></tr>
+</table></body></html>"""
 
 
-def test_holdings_parser_skips_preamble_and_non_equity():
-    df = parse_holdings_csv(HOLDINGS)
-    assert df["ticker"].tolist() == ["AAPL", "MSFT"]
-
-
-def test_holdings_parser_handles_byte_order_mark():
-    df = parse_holdings_csv("\ufeff" + HOLDINGS)
-    assert df["ticker"].tolist() == ["AAPL", "MSFT"]
+def test_constituents_parser_normalizes_and_dedupes():
+    df = parse_constituents_html(CONSTITUENTS_HTML)
+    assert df["ticker"].tolist() == ["AAPL", "BRK-B"]
 
 
 def test_companyfacts_parser_keeps_only_annual_or_quarterly_forms():

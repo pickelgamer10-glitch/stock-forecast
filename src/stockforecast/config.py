@@ -14,11 +14,9 @@ FUNDAMENTALS_PATH = DATA_DIR / "fundamentals" / "facts.parquet"
 # Universe rule from docs/phase0-decisions.md
 MIN_MARKET_CAP_USD = 25_000_000_000
 
-# Free public holdings file used as the starting list of US large caps.
-# Override with the UNIVERSE_SOURCE_URL repository variable if it moves.
+# Candidate list: S&P 500 constituents (free public table), then filtered by market cap.
 UNIVERSE_SOURCE_URL = os.environ.get("UNIVERSE_SOURCE_URL") or (
-    "https://www.ishares.com/us/products/239707/ishares-russell-1000-etf/"
-    "1467271812596.ajax?fileType=csv&fileName=IWB_holdings&dataType=fund"
+    "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
 )
 
 # SEC asks automated clients to identify themselves. Use a generic name

@@ -52,7 +52,6 @@ jobs:
       - name: Run job
         env:
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
-          UNIVERSE_SOURCE_URL: ${{ vars.UNIVERSE_SOURCE_URL }}
         run: |
           export PYTHONPATH=src
           JOB="${{ steps.pick.outputs.job }}"

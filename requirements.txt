@@ -3,3 +3,4 @@ pyarrow>=16
 yfinance>=0.2.50
 requests>=2.32
 pytest>=8
+lxml>=5

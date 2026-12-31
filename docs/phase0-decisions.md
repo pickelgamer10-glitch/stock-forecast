@@ -11,7 +11,8 @@ Status: approved by the owner. No models or pipelines are built yet.
 
 - US-listed common stocks with market capitalization of at least **$25B**.
 - Re-check market cap on every run, since caps change.
-- Source for the constituent list: a free public index-holdings file (for example, iShares Russell 1000 holdings), filtered by market cap.
+- Candidate list: S&P 500 constituents from a free public table (Wikipedia), filtered by market cap. Chosen over an index-fund holdings file, which was not reachable from the build.
+- Limitation: companies above $25B that are not in the S&P 500 are excluded.
 - Expected size: roughly 400 to 500 names.
 
 ## Data sources (free only)
