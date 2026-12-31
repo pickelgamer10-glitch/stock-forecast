@@ -13,10 +13,10 @@ Ranks S&P 500 companies worth at least $25B by expected performance against the 
 | Step | Code | Runs |
 |---|---|---|
 | Company list and dated index membership | `universe.py` | Sundays |
-| Prices | `prices.py` | Weekdays |
-| Headlines, scored by FinBERT | `news.py` | Weekdays |
-| Forecast, logged once | `predict.py` | Weekdays |
-| Dashboard and grading | `site.py`, `grade.py`, `site/index.html` | Weekdays |
+| Prices | `prices.py` | Morning after each trading day |
+| Headlines, scored by FinBERT | `news.py` | Morning after each trading day |
+| Forecast, logged once | `predict.py` | Morning after each trading day |
+| Dashboard and grading | `site.py`, `grade.py`, `site/index.html` | Morning after each trading day |
 | Walk-forward test and retraining | `train.py`, `backtest.py`, `panel.py` | First Saturday of the month |
 | SEC filings | `fundamentals.py` | First Saturday of the month, if a contact is set |
 

@@ -84,3 +84,11 @@ def test_news_parser_drops_stale_items_and_unsafe_links():
     ]) + "</channel></rss>"
     rows = parse_feed(xml.encode(), "ACME", datetime(2026, 12, 30, tzinfo=timezone.utc))
     assert [r["event"] for r in rows] == ["Earnings"]
+
+
+def test_unfinished_bar_is_dropped_only_while_the_market_may_be_open():
+    from datetime import datetime, timezone
+    from stockforecast.prices import drop_unfinished
+    rows = pd.DataFrame({"date": pd.to_datetime(["2026-12-29", "2026-12-30"])})
+    assert len(drop_unfinished(rows, datetime(2026, 12, 30, 16, tzinfo=timezone.utc))) == 1
+    assert len(drop_unfinished(rows, datetime(2026, 12, 30, 22, tzinfo=timezone.utc))) == 2

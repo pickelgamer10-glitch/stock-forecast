@@ -9,7 +9,7 @@ Analysis chains `ret`; it never compares price levels across rows.
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 import pandas as pd
 import yfinance as yf
@@ -58,7 +58,15 @@ def fetch(tickers: list[str], start: date) -> pd.DataFrame:
                      closes.notna().sum(), len(closes))
         parts.append(normalize(raw, chunk, stamp))
     parts = [p for p in parts if not p.empty]
-    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS)
+    return drop_unfinished(pd.concat(parts, ignore_index=True), datetime.now(timezone.utc)) if parts \
+        else pd.DataFrame(columns=COLUMNS)
+
+
+def drop_unfinished(rows: pd.DataFrame, now: datetime) -> pd.DataFrame:
+    """Remove today's bar while the US market may still be open."""
+    if now.time() >= time(21, 10):
+        return rows
+    return rows[rows["date"] < pd.Timestamp(now.date())]
 
 
 def write_partitioned(rows: pd.DataFrame) -> int:
@@ -110,7 +118,7 @@ def run(all_tickers: list[str], live_tickers: list[str], lookback_days: int = 20
 def run_market() -> None:
     raw = yf.download(MARKET_TICKERS, start=HISTORY_START, auto_adjust=False,
                       group_by="ticker", progress=False, threads=True)
-    df = normalize(raw, MARKET_TICKERS, "")[["date", "ticker", "close", "ret"]]
+    df = drop_unfinished(normalize(raw, MARKET_TICKERS, ""), datetime.now(timezone.utc))[["date", "ticker", "close", "ret"]]
     if set(df["ticker"]) != set(MARKET_TICKERS):
         raise RuntimeError(f"market series missing: {set(MARKET_TICKERS) - set(df['ticker'])}")
     write_parquet_atomic(df, MARKET_PATH)

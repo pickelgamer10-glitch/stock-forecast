@@ -2,7 +2,9 @@ name: pipeline
 
 on:
   schedule:
-    - cron: "37 22 * * 1-5"   # weekdays, after the US close: prices, news, predictions, site
+    # Yahoo leaves the newest day blank overnight, so run before the next US open.
+    - cron: "11 11 * * 2-6"   # the morning after each trading day: prices, news, forecast, site
+    - cron: "23 16 * * 2-5"   # backup, still before the close the forecast trades at
     - cron: "23 6 * * 0"      # Sundays: universe refresh
     - cron: "11 9 * * 6"      # Saturdays: fundamentals, retrain (first Saturday of the month only)
   workflow_dispatch:
@@ -44,6 +46,7 @@ jobs:
           elif [ "$CRON" = "23 6 * * 0" ]; then JOBS="universe"
           elif [ "$CRON" = "11 9 * * 6" ]; then
             if [ "$(date -u +%-d)" -le 7 ]; then JOBS="fundamentals train site"; else JOBS=""; fi
+          elif [ "$CRON" = "23 16 * * 2-5" ]; then JOBS="prices predict site"
           else JOBS="prices news predict site"; fi
           echo "jobs=$JOBS" >> "$GITHUB_OUTPUT"
           case " $JOBS " in *" site "*) echo "deploy=yes" >> "$GITHUB_OUTPUT";; esac

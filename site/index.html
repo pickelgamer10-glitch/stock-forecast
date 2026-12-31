@@ -176,7 +176,7 @@ method(){const p=t=>$('p',{},t);return[$('div',{class:'prose'},$('h2',{},'How th
  $('h3',{},'What the model uses'),p('Fourteen measures from prices and trading volume: '+Object.values(D.features).join(', ')+'. It does not use news, company financials, or the economy.'),
  $('h3',{},'How the method was chosen'),p('Five methods compete at each horizon: two trained models and three simple rules. The one with the most consistent ranking skill from 2015 to 2022 is used. Years from 2023 on only check that choice. Settings were not tuned to improve these results.'),
  $('h3',{},'What “edge” requires'),p('All three from 2023 on: statistically clear ranking skill, top 20 ahead of the average large stock after costs, and ahead of every simple rule.'),
- $('h3',{},'Schedule'),p('Prices, news and forecasts update on weekdays after the US close. The company list refreshes on Sundays. Models retrain on the first Saturday of each month.'),
+ $('h3',{},'Schedule'),p('Prices, news and forecasts update the morning after each trading day, before the US market opens. The company list refreshes on Sundays. Models retrain on the first Saturday of each month.'),
  $('h3',{},'Limits'),p('Prices come from Yahoo through an unofficial tool. Backtests miss some failed companies, ignore taxes, and hold no limit on sector concentration. Backtests rank the whole index, while the live list applies the $25B floor.'))]}};
 
 const TABS={today:'Today',track:'Track record',backtest:'Backtest',stock:'Stock detail',news:'News',health:'Data health',method:'How it works'};
