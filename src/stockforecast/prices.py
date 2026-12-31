@@ -52,6 +52,10 @@ def fetch(tickers: list[str], start: date) -> pd.DataFrame:
         chunk = tickers[i:i + PRICE_CHUNK_SIZE]
         raw = yf.download(chunk, start=start.isoformat(), end=end.isoformat(), auto_adjust=False,
                           group_by="ticker", progress=False, threads=True)
+        if len(raw) and i == 0:
+            closes = raw.xs("Close", axis=1, level=1).iloc[-1]
+            log.info("newest raw row %s: %d of %d closes present", raw.index[-1].date(),
+                     closes.notna().sum(), len(closes))
         parts.append(normalize(raw, chunk, stamp))
     parts = [p for p in parts if not p.empty]
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS)
