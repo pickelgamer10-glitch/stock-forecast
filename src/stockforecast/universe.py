@@ -15,7 +15,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from .config import (CONSTITUENTS_URL, HISTORY_START, MEMBERSHIP_PATH, MIN_MARKET_CAP_USD,
+from .config import (CHANGES_URL, CONSTITUENTS_URL, HISTORY_START, INTERVALS_URL, MEMBERSHIP_PATH, MIN_MARKET_CAP_USD,
                      UNIVERSE_PATH, USER_AGENT)
 from .storage import write_parquet_atomic
 
@@ -37,41 +37,28 @@ def parse_constituents(html: str) -> pd.DataFrame:
     return df[["ticker", "name", "sector"]].drop_duplicates("ticker").reset_index(drop=True)
 
 
-def parse_changes(html: str) -> pd.DataFrame:
-    """Index changes, one row per event: date, added, removed (either may be missing)."""
-    tables = pd.read_html(io.StringIO(html), flavor="lxml")
-    for t in tables:
-        t.columns = ["_".join(dict.fromkeys(map(str, c))) if isinstance(c, tuple) else str(c)
-                     for c in t.columns]
-    df = next((t for t in tables if any(c.lower().startswith("added") for c in t.columns)
-               and any(c.lower().startswith("removed") for c in t.columns)), None)
-    if df is None:
-        raise ValueError(f"index change table not found; tables seen: {[list(t.columns)[:8] for t in tables]}")
-    date_col = next(c for c in df.columns if "date" in c.lower())
-    added = next(c for c in df.columns if c.lower().startswith("added") and "ticker" in c.lower())
-    removed = next(c for c in df.columns if c.lower().startswith("removed") and "ticker" in c.lower())
-    out = pd.DataFrame({
-        "date": pd.to_datetime(df[date_col], errors="coerce", format="mixed"),
-        "added": _clean(df[added]), "removed": _clean(df[removed]),
-    })
-    return out.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
-
-
-def build_membership(current: list[str], changes: pd.DataFrame,
+def build_membership(intervals: pd.DataFrame, changes: pd.DataFrame,
                      start: str = HISTORY_START) -> pd.DataFrame:
-    """Walk the changes backwards from today's list into [start, end) intervals per ticker."""
-    floor = pd.Timestamp(start)
-    open_until = {t: FAR_FUTURE for t in current}
-    rows = []
-    for ev in changes[changes["date"] >= floor].sort_values("date", ascending=False).itertuples():
-        if pd.notna(ev.added) and ev.added in open_until:
-            rows.append((ev.added, ev.date, open_until.pop(ev.added)))
-        if pd.notna(ev.removed) and ev.removed not in open_until:
-            open_until[ev.removed] = ev.date
-    rows += [(t, floor, end) for t, end in open_until.items()]
-    df = pd.DataFrame(rows, columns=["ticker", "start", "end"])
-    df = df[df["start"] < df["end"]]
-    return df.sort_values(["ticker", "start"]).reset_index(drop=True)
+    """Dated membership, [start, end), keyed by the ticker each company trades under now.
+
+    Yahoo files a company's full history under its latest ticker (FB's is under META),
+    so old tickers are followed through every later rename.
+    """
+    renames = changes[(changes["action"] == "remove") & (changes["reason"] == "rename")]
+    renames = renames.assign(date=pd.to_datetime(renames["date"])).sort_values("date")
+
+    def latest(ticker: str, when: pd.Timestamp) -> str:
+        for r in renames[renames["date"] >= when].itertuples():
+            if r.ticker == ticker:
+                ticker = r.related
+        return ticker
+
+    df = pd.DataFrame({"original": intervals["ticker"],
+                       "start": pd.to_datetime(intervals["start_date"]),
+                       "end": pd.to_datetime(intervals["end_date"]).fillna(FAR_FUTURE)})
+    df = df[df["end"] > pd.Timestamp(start)]
+    df["ticker"] = _clean(pd.Series([latest(r.original, r.start) for r in df.itertuples()], index=df.index))
+    return df[["ticker", "original", "start", "end"]].sort_values(["ticker", "start"]).reset_index(drop=True)
 
 
 def fetch_market_cap(ticker: str) -> float | None:
@@ -90,7 +77,14 @@ def run() -> pd.DataFrame:
     if len(current) < 450:
         raise RuntimeError(f"only {len(current)} constituents parsed; refusing to overwrite")
 
-    membership = build_membership(current["ticker"].tolist(), parse_changes(resp.text))
+    # "NA" is a real ticker-like string, so do not let pandas read it as missing.
+    read = lambda url: pd.read_csv(url, dtype=str, keep_default_na=False, na_values=[""])
+    membership = build_membership(read(INTERVALS_URL), read(CHANGES_URL))
+    now = set(membership.loc[membership["end"] == FAR_FUTURE, "ticker"])
+    drift = now ^ set(current["ticker"])
+    if len(drift) > 20:
+        raise RuntimeError(f"membership history disagrees with the current list: {sorted(drift)}")
+    log.info("history vs current list differ by: %s", sorted(drift))
     write_parquet_atomic(membership, MEMBERSHIP_PATH)
 
     current["market_cap_usd"] = [fetch_market_cap(t) for t in current["ticker"]]
