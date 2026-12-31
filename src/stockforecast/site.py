@@ -87,8 +87,6 @@ def run() -> None:
             if now_f["vol_252d"].get(r.ticker, 0) > vol_cut:
                 flags.append("Swings a lot")
             t = tones.get(r.ticker)
-            if t and t["count"] >= 3 and t["tone"] < -0.25:
-                flags.append("Negative news")
             rows.append({"t": r.ticker, "name": names.get(r.ticker, r.ticker), "sector": sectors.get(r.ticker, ""),
                          "cap": caps.get(r.ticker), "pct": r.pct, "drivers": json.loads(r.drivers),
                          "r21": now_f["ret_21d"].get(r.ticker), "vol": now_f["vol_252d"].get(r.ticker, np.nan) * np.sqrt(252),
@@ -98,7 +96,7 @@ def run() -> None:
 
     mtime = pd.to_datetime(pd.read_parquet(max(PRICES_DIR.glob("*.parquet")))["ingested_at"]).max()
     lastbar = p.dates[-1]
-    big = p.ret.iloc[-30:].stack()
+    big = p.ret[[t for t in u["ticker"] if t in p.ret.columns]].iloc[-30:].stack()
     big = big[big.abs() > 0.35]
     live = [t for t in u["ticker"] if t in p.tri.columns]
     health = {

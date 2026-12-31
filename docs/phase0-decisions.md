@@ -1,6 +1,15 @@
 # Phase 0: Decisions
 
-Status: approved by the owner. No models or pipelines are built yet.
+Status: original plan, with the changes made while building listed first. The README describes the current system.
+
+## Changes made while building
+
+- **Universe source:** the fund holdings file came back as a web page instead of data, so the list is the S&P 500.
+- **Backtest universe:** dated S&P 500 membership without the $25B floor, since free data has no historical market caps.
+- **Macro:** VIX and Treasury yields come from Yahoo and are shown as context. FRED is not used.
+- **Fundamentals, insider trades, earnings calendar:** not collected. SEC needs a contact address.
+- **News:** displayed, not used by the model.
+- **Sector and position caps:** not applied. The dashboard points out concentration.
 
 ## Scope
 
@@ -11,7 +20,7 @@ Status: approved by the owner. No models or pipelines are built yet.
 
 - US-listed common stocks with market capitalization of at least **$25B**.
 - Re-check market cap on every run, since caps change.
-- Candidate list: S&P 500 constituents from a free public table (Wikipedia), filtered by market cap. Chosen over an index-fund holdings file, which was not reachable from the build.
+- Candidate list: S&P 500 constituents from a free public table (Wikipedia), filtered by market cap.
 - Limitation: companies above $25B that are not in the S&P 500 are excluded.
 - Expected size: roughly 400 to 500 names.
 
@@ -56,7 +65,3 @@ Because the repository is public, the code, universe rules, and every published 
 - Net-of-cost reporting only.
 - Every live prediction logged once and never edited. Graded when its horizon ends.
 - A model is trusted only after beating simple baselines out of sample, net of costs, and after a 3 to 6 month paper track record.
-
-## Next phase
-
-**Phase 1:** data ingestion and point-in-time storage for prices and fundamentals, running in GitHub Actions.

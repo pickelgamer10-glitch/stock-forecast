@@ -22,7 +22,7 @@ header h1{font-size:20px}header p{color:var(--mute);font-size:14px}
 nav{border-bottom:1px solid var(--rule);overflow-x:auto}
 nav .wrap{display:flex;gap:4px}
 button,select,input{font:inherit;color:inherit}
-nav button{background:none;border:0;border-bottom:3px solid transparent;padding:0 12px;min-height:44px;cursor:pointer;color:var(--mute);white-space:nowrap}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:0 12px;min-height:44px;cursor:pointer;color:var(--mute);white-space:nowrap;flex:none}
 nav button:first-child{margin-left:-12px}
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
 :focus-visible{outline:2px solid var(--s1);outline-offset:2px}
@@ -118,10 +118,10 @@ today(){const P=D.picks[h],B=D.backtest.horizons[h],v=B.verdict,st=B.stats[B.cho
  $('div',{class:'verdict'},$('div',{},$('h2',{},v.edge?'This ranking has shown an edge':'No proven edge at '+H[h]),
   $('p',{},v.edge?'It passed all three checks on years it was not chosen on. That can still fade, so watch the track record.':'In testing, this ranking did not reliably pick winners. Treat the list as stocks to research, not stocks to buy.')),
   $('ul',{},Object.entries(v.checks).map(([k,ok])=>$('li',{},$('span',{class:ok?'yes':'no'},ok?'Yes':'No'),$('span',{},k))))),
- figs([[pct(P.beat,0),'of stocks ranked this high beat the average large stock (50% is a coin flip)'],[spct(P.p10,0)+' to '+spct(P.p90,0),'usual result against the average stock over '+H[h]],[D.backtest.labels[B.chosen],'method used for this list']]),
+ figs([[pct(P.beat,0),'of stocks ranked this high beat the average large stock (50% is a coin flip)'],[spct(P.p10,0)+' to '+spct(P.p90,0),'range of 8 in 10 results against the average stock over '+H[h]],[D.backtest.labels[B.chosen],'method used for this list']]),
  $('h2',{},'Top '+rows.length+(sector?' in '+sector:'')),
  $('p',{class:'sub'},'Based on prices through '+day(D.as_of)+'. US companies in the S&P 500 worth at least $25B, best rank first.'+(!sector&&big&&big[1]>=D.top_n*.4?' Concentrated: '+big[1]+' of '+rows.length+' are '+big[0]+'.':'')),
- table(['#Rank','Stock','Sector','#Value','#Last month','#Yearly swing','News','Why it ranks here'],rows.map((r,i)=>[i+1,$('span',{},tlink(r.t),$('small',{},r.name)),r.sector,cap(r.cap),spct(r.r21),pct(r.vol,0),$('span',{},tone(r.tone),r.flags.map(f=>$('small',{},f))),drivers(r)]),'stack'),
+ table(['#Rank','Stock','Sector','#Value','#Last month','#Yearly swing','News','Why it ranks here'],rows.map((r,i)=>[i+1,$('span',{},tlink(r.t),$('small',{},r.name)),r.sector,cap(r.cap),spct(r.r21),$('span',{},pct(r.vol,0),r.flags.map(f=>$('small',{},f))),tone(r.tone),drivers(r)]),'stack'),
  $('div',{class:'block'},$('h2',{},'Market backdrop'),$('p',{class:'sub'},'Context only. The rankings do not use it.'),
  figs([[spct(R.spy_vs_200d),'S&P 500 against its 200-day average'],[num(R.vix,1),'VIX, higher than '+nth(R.vix_pct)+'% of the last 3 years'],[num(R.ten_year)+'%','10-year Treasury yield'],[(R.curve>0?'+':'')+num(R.curve),'points between 10-year and 3-month yields']]))]},
 

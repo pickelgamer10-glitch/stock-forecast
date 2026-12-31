@@ -1,34 +1,50 @@
 # stock-forecast
 
-Research pipeline that ranks US large-cap stocks (market cap of at least $25B) for 7-day, 30-day, and 1-year horizons. Not financial advice. Every prediction is logged and graded later.
+Ranks S&P 500 companies worth at least $25B by expected performance against the average large stock, over 7 days, 30 days and 1 year. It logs every forecast and grades it later. Not financial advice.
 
-Decisions are in [docs/phase0-decisions.md](docs/phase0-decisions.md).
+**Dashboard:** https://pickelgamer10-glitch.github.io/stock-forecast/
 
-## Status
+## Current finding
 
-- **Phase 0:** decisions recorded.
-- **Phase 1 (in progress):** point-in-time data ingestion running on GitHub Actions.
-  - `universe`: weekly rebuild of the market-cap-filtered list (`data/universe.parquet`).
-  - `prices`: weekdays after the US close, stored as monthly partitions in `data/prices/`. Keeps both the raw close and the adjusted close.
-  - `fundamentals`: monthly, from SEC EDGAR companyfacts. Each value is tagged with its filing date so later phases can query only what was known on a given day (`src/stockforecast/pit.py`).
+**No horizon has a proven edge.** In walk-forward tests, top-ranked stocks beat the average about half the time. The dashboard shows this next to every list. Use the lists for research, not as buy signals, unless the live track record says otherwise.
 
-## Running locally
+## How it fits together
+
+| Step | Code | Runs |
+|---|---|---|
+| Company list and dated index membership | `universe.py` | Sundays |
+| Prices | `prices.py` | Weekdays |
+| Headlines, scored by FinBERT | `news.py` | Weekdays |
+| Forecast, logged once | `predict.py` | Weekdays |
+| Dashboard and grading | `site.py`, `grade.py`, `site/index.html` | Weekdays |
+| Walk-forward test and retraining | `train.py`, `backtest.py`, `panel.py` | First Saturday of the month |
+| SEC filings | `fundamentals.py` | First Saturday of the month, if a contact is set |
+
+All of it runs in `.github/workflows/pipeline.yml`. To run steps by hand, open Actions, choose "pipeline", and list the jobs in order, for example `prices news predict site`.
+
+## Rules that keep results honest
+
+- A signal from day t trades at the close of day t+1.
+- Training labels must end before the test year starts.
+- Backtests use index membership as it was on each date, including companies that later left.
+- The method is chosen on 2015 to 2022. Later years only check the choice.
+- Results are after 10 basis points of cost each way.
+- Logged forecasts are never rewritten. Forecasts logged after their entry price are not graded.
+
+`tests/test_no_lookahead.py` checks these.
+
+## Known limits
+
+- Yahoo has no prices for many companies that were bought or failed: 24% of the index in 2015, 2% in 2026. This flatters the backtests.
+- A few old tickers now belong to other companies. Dated membership filters most of these out, but not provably all.
+- News is not in the model, because no free source has a dated archive to test it on.
+- SEC filings are not collected, because the SEC refuses automated clients without a contact address. To enable, add a repository **secret** named `SEC_USER_AGENT` such as `stock-forecast you@example.com`. Use a secret, not a variable: workflow logs here are public. The ranking model does not use filings yet.
+
+## Development
 
 ```bash
 pip install -r requirements.txt
 PYTHONPATH=src pytest -q
-PYTHONPATH=src python -m stockforecast.ingest universe
-PYTHONPATH=src python -m stockforecast.ingest prices --start 2015-01-01
-PYTHONPATH=src python -m stockforecast.ingest fundamentals
 ```
 
-## Configuration (GitHub repository variables, optional)
-
-- `UNIVERSE_SOURCE_URL`: holdings CSV used for the starting list. Defaults to the iShares Russell 1000 file.
-- `SEC_USER_AGENT`: identifier sent to SEC. Defaults to a generic name. SEC asks clients to include a contact address; set this variable if you want to add one.
-
-## Known limits
-
-- The universe source URL and Yahoo Finance access were not verified from the build environment. The first Actions run is the real test.
-- yfinance is unofficial. Validate a sample of prices against a second source before relying on it.
-- The data files are committed to git. Monthly partitions keep daily commits small, but watch repository size and move to release assets if it grows.
+Index membership data: [fja05680/sp500](https://github.com/fja05680/sp500), MIT License, Copyright (c) 2019-2020 Farrell J. Aultman.
