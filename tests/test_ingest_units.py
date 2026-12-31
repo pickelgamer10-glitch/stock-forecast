@@ -71,3 +71,16 @@ def test_membership_is_dated_follows_renames_and_keeps_removed_companies():
     assert mask["META"].tolist() == [False, True, True, True, True]
     assert mask["OLD"].tolist() == [False, True, True, False, False]
     assert "GONE" not in set(m["ticker"]) and "FB" not in set(m["ticker"])
+
+
+def test_news_parser_drops_stale_items_and_unsafe_links():
+    from datetime import datetime, timezone
+    from stockforecast.news import parse_feed
+    item = "<item><title>{}</title><link>{}</link><pubDate>{}</pubDate></item>"
+    xml = "<rss><channel>" + "".join([
+        item.format("Acme raises outlook after Q3 earnings", "https://x.com/a", "Tue, 29 Dec 2026 12:00:00 +0000"),
+        item.format("Old story", "https://x.com/b", "Tue, 01 Dec 2026 12:00:00 +0000"),
+        item.format("Bad link", "javascript:alert(1)", "Tue, 29 Dec 2026 12:00:00 +0000"),
+    ]) + "</channel></rss>"
+    rows = parse_feed(xml.encode(), "ACME", datetime(2026, 12, 30, tzinfo=timezone.utc))
+    assert [r["event"] for r in rows] == ["Earnings"]
