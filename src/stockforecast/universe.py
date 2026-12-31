@@ -39,9 +39,14 @@ def parse_constituents(html: str) -> pd.DataFrame:
 
 def parse_changes(html: str) -> pd.DataFrame:
     """Index changes, one row per event: date, added, removed (either may be missing)."""
-    df = pd.read_html(io.StringIO(html), attrs={"id": "changes"})[0]
-    df.columns = ["_".join(dict.fromkeys(map(str, c))) if isinstance(c, tuple) else str(c)
-                  for c in df.columns]
+    tables = pd.read_html(io.StringIO(html), flavor="lxml")
+    for t in tables:
+        t.columns = ["_".join(dict.fromkeys(map(str, c))) if isinstance(c, tuple) else str(c)
+                     for c in t.columns]
+    df = next((t for t in tables if any(c.lower().startswith("added") for c in t.columns)
+               and any(c.lower().startswith("removed") for c in t.columns)), None)
+    if df is None:
+        raise ValueError(f"index change table not found; tables seen: {[list(t.columns)[:8] for t in tables]}")
     date_col = next(c for c in df.columns if "date" in c.lower())
     added = next(c for c in df.columns if c.lower().startswith("added") and "ticker" in c.lower())
     removed = next(c for c in df.columns if c.lower().startswith("removed") and "ticker" in c.lower())
